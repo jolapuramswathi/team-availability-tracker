@@ -1,0 +1,116 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Availability Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="container">
+        <h1>👥 Team Availability Tracker</h1>
+        <p class="subtitle">Manage your team availability</p>
+
+        <div class="summary">
+            <h2>Available Members</h2>
+            <p><span id="available-count">0</span> Members Available</p>
+        </div>
+
+        <div id="member-list" class="member-grid">
+            Loading team members...
+        </div>
+
+        <p id="error-message" class="error"></p>
+    </div>
+
+    <script>
+        const memberList = document.getElementById("member-list");
+        const availableCount = document.getElementById("available-count");
+        const errorMessage = document.getElementById("error-message");
+
+        async function loadMembers() {
+            try {
+                const response = await fetch("/members");
+
+                if (!response.ok) {
+                    throw new Error("Could not load members");
+                }
+
+                const members = await response.json();
+                displayMembers(members);
+
+            } catch (error) {
+                errorMessage.textContent = "Unable to load team members.";
+            }
+        }
+
+        function displayMembers(members) {
+            availableCount.textContent =
+                members.filter(member => member.available).length;
+
+            memberList.innerHTML = "";
+
+            members.forEach(member => {
+                const card = document.createElement("div");
+                card.className = member.available ? "card available" : "card unavailable";
+
+                card.innerHTML = `
+                    <h3></h3>
+                    <p></p>
+                    <label class="toggle">
+                        <input type="checkbox"
+                            ${member.available ? "checked" : ""}>
+                        <span class="slider"></span>
+                    </label>
+                    <p class="status"></p>
+                `;
+
+                card.querySelector("h3").textContent = member.name;
+                card.querySelector("p").textContent = member.role;
+                card.querySelector(".status").textContent =
+                    member.available ? "Available" : "Not Available";
+
+                const toggle = card.querySelector("input");
+
+                toggle.addEventListener("change", async () => {
+                    const newStatus = toggle.checked;
+                    toggle.disabled = true;
+                    errorMessage.textContent = "";
+
+                    try {
+                        const response = await fetch(`/members/${member.id}`, {
+                            method: "PATCH",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            body: JSON.stringify({
+                                available: newStatus
+                            })
+                        });
+
+                        if (!response.ok) {
+                            throw new Error("Update failed");
+                        }
+
+                        member.available = newStatus;
+                        displayMembers(members);
+
+                    } catch (error) {
+                        toggle.checked = member.available;
+                        errorMessage.textContent =
+                            "Update failed! Please try again.";
+                        toggle.disabled = false;
+                    }
+                });
+
+                memberList.appendChild(card);
+            });
+        }
+
+        loadMembers();
+    </script>
+
+</body>
+</html>
